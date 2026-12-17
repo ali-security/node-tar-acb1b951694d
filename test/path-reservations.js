@@ -93,6 +93,40 @@ t.test('unicode shenanigans', t => {
   t.notOk(reserve([cafePath2], cafe2))
 })
 
+t.test('case folding shenanigans', t => {
+  // these collide on case-insensitive filesystems like macOS's APFS
+  // https://github.com/isaacs/node-tar/security/advisories/GHSA-r6q2-hw4h-h46w
+  const pairs = [
+    ['ﬀ', 'FF'],
+    ['ﬁ', 'fi'],
+    ['ß', 'SS'],
+    ['ẞ', 'ss'],
+    ['ſ', 'S'],
+  ]
+  t.plan(pairs.length)
+  for (const [folded, expanded] of pairs) {
+    t.test(`${folded} => ${expanded}`, t => {
+      let didFolded = false
+      let didExpanded = false
+      const f1 = done => {
+        t.equal(didFolded, false, 'did folded only once')
+        t.equal(didExpanded, false, 'did folded before expanded')
+        didFolded = true
+        setTimeout(done)
+      }
+      const f2 = done => {
+        t.equal(didFolded, true, 'did folded before expanded')
+        t.equal(didExpanded, false, 'did expanded only once')
+        didExpanded = true
+        done()
+        t.end()
+      }
+      t.ok(reserve([`l/i/g/${folded}`], f1))
+      t.notOk(reserve([`l/i/g/${expanded}`], f2))
+    })
+  }
+})
+
 t.test('absolute paths and trailing slash', t => {
   let calledA1 = false
   let calledA2 = false
